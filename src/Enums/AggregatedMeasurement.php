@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Anibalealvarezs\KlaviyoApi\Enums;
 
 enum AggregatedMeasurement: string
@@ -8,12 +10,12 @@ enum AggregatedMeasurement: string
     case unique = 'unique';
     case sum_value = 'sum_value';
 
-    public static function fromName(string $name)
+    public static function fromName(string $name): ?self
     {
-        return constant("self::$name") ?? null;
+        return self::tryFrom($name);
     }
 
-    public function getLabel(): string|null
+    public function getLabel(): string
     {
         return match ($this) {
             self::count => 'Count events',
