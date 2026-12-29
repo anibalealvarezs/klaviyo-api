@@ -269,7 +269,7 @@ class KlaviyoApi extends ApiKeyClient
      * @throws GuzzleException
      */
     public function getCampaigns(
-        string $channel,
+        ?string $channel = null,
         array $extraFilters = [],
         array $include = ['campaign-messages'],
         ?string $cursor = null,
@@ -288,7 +288,7 @@ class KlaviyoApi extends ApiKeyClient
      * @throws GuzzleException
      */
     public function getAllCampaignsAndProcess(
-        string $channel,
+        ?string $channel,
         callable $callback,
         array $extraFilters = [],
         array $include = ['campaign-messages'],
@@ -604,12 +604,17 @@ class KlaviyoApi extends ApiKeyClient
      * @param array<int, string> $include
      * @return array<string, string>
      */
-    private function buildCampaignsQuery(string $channel, array $extraFilters, array $include): array
+    private function buildCampaignsQuery(?string $channel, array $extraFilters, array $include): array
     {
-        $filters = array_merge([KlaviyoFilter::equals('messages.channel', $channel)], $extraFilters);
-        $query = [
-            'filter' => KlaviyoFilter::and(...$filters),
-        ];
+        $filters = $extraFilters;
+        if ($channel !== null && $channel !== '') {
+            array_unshift($filters, KlaviyoFilter::equals('messages.channel', $channel));
+        }
+
+        $query = [];
+        if ($filters !== []) {
+            $query['filter'] = KlaviyoFilter::and(...$filters);
+        }
 
         if ($include !== []) {
             $query['include'] = implode(',', $include);
