@@ -1,6 +1,6 @@
 {
     "name": "anibalealvarezs/klaviyo-api",
-    "description": "description",
+    "description": "Klaviyo API SDK for the APIs Hub ecosystem",
     "license": "MIT",
     "authors": [
         {

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Anibalealvarezs\KlaviyoApi\Enums;
 
 enum Interval: string

@@ -1,46 +1,52 @@
-# Klaviyo API
+# Klaviyo API SDK (`anibalealvarezs/klaviyo-api`)
 
-## Instructions
+PHP 8.3+ SDK for the Klaviyo JSON:API v3 platform, built on `anibalealvarezs/api-client-skeleton` for the APIs Hub ecosystem.
 
-Require the package in the `composer.json` file of your project, and map the package in the `repositories` section.
+## Pinned API Revision
 
-```json
-{
-    "require": {
-        "php": ">=8.1",
-        "anibalealvarezs/klaviyo-api": "@dev"
-    },
-    "repositories": [
-        {
-          "type": "composer", "url": "https://satis.anibalalvarez.com/"
-        }
-    ]
-}
-```
+- **Default GA revision:** `KlaviyoApi::REVISION` (`2026-10-15`)
+- Sent via constructor `defaultHeaders` (`revision`, `Accept`, `Content-Type`) so headers survive all skeleton retry paths.
 
-## Methods
-
-## Error Handling
-
-- The SDK now uses a semantic classifier at `src/Support/KlaviyoErrorClassifier.php`.
-- `KlaviyoApi` configures a callable detector with:
+## Usage
 
 ```php
-$this->setRateLimitDetector([KlaviyoErrorClassifier::class, 'isRetryable']);
+use Anibalealvarezs\KlaviyoApi\KlaviyoApi;
+use Anibalealvarezs\KlaviyoApi\Enums\AggregatedMeasurement;
+use Anibalealvarezs\KlaviyoApi\Enums\Interval;
+use Anibalealvarezs\KlaviyoApi\Support\KlaviyoFilter;
+
+$api = new KlaviyoApi($privateApiKey);
+
+$accounts = $api->getAccounts();
+$metricIds = $api->resolveMetricIds(['Received Email', 'Opened Email', 'Placed Order'], 'shopify');
+
+$api->getAllMetricAggregatesAndProcess(
+    metricId: $metricIds['Placed Order'],
+    measurements: [AggregatedMeasurement::count, AggregatedMeasurement::sum_value],
+    interval: Interval::day,
+    filter: [
+        KlaviyoFilter::greaterOrEqual('datetime', new DateTimeImmutable('2026-01-01T00:00:00Z')),
+        KlaviyoFilter::lessThan('datetime', new DateTimeImmutable('2026-02-01T00:00:00Z')),
+    ],
+    callback: static function (array $page): void {
+        // process $page['data']['attributes']
+    },
+    by: ['$attributed_message'],
+);
 ```
 
-- Retry logic is intentionally conservative and focuses on throttling/rate-limit signals (`429`, `rate_limit`, `throttled`, `too many requests`).
-- Non-throttling API errors continue to surface through normal exceptions (`ApiRequestException`, auth exceptions, etc.).
+## Capabilities
 
-- ### getMetrics: *Array*
+- **Account & Metadata:** `getAccounts()`, `getMetrics()`, `getAllMetricsAndProcess()`, `resolveMetricIds()` (with preferred integration matching).
+- **Metric Aggregates (Track A):** `getMetricAggregates()`, `getAllMetricAggregatesAndProcess()` (re-POSTs with `attributes.page_cursor` extracted from `links.next`).
+- **Reporting API (Track A2):** `getCampaignValuesReport()`, `getFlowValuesReport()`, `getFlowSeriesReport()`.
+- **Entities:** Campaigns (`messages.channel` required filter), campaign messages, flows, flow actions, flow messages, lists, segments, profiles, events, catalog items/variants/categories.
+- **Safety:** Loop-guarded cursor pagination (`RuntimeException` on repeated cursors), `$shouldContinue` cancellation before each request, `KlaviyoFilter` escaping/formatting builder, and `KlaviyoErrorClassifier` (`fatal_auth`, `not_found`, `fatal_request`, `retryable`, `quota`).
 
-  `Gets the file data.`
+## Testing
 
-  <details>
-    <summary><strong>Parameters</strong></summary>
+```bash
+php vendor/bin/phpunit
+```
 
-    - Required
-
-        - `fileId`: *Integer*  
-          ID of the file to be retrieved.
-  </details><br>
+Live integration tests in `tests/Integration/KlaviyoLiveTest.php` are skipped unless `KLAVIYO_LIVE_TESTS=1` and `config/config.yaml` defines `klaviyo_api_key`.
