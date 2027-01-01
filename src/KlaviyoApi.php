@@ -465,6 +465,7 @@ class KlaviyoApi extends ApiKeyClient
 
     /**
      * @param array<int, string> $filter
+     * @param array<int, string> $include
      * @throws GuzzleException
      */
     public function getAllCatalogItemsAndProcess(
@@ -472,10 +473,14 @@ class KlaviyoApi extends ApiKeyClient
         array $filter = [],
         ?callable $shouldContinue = null,
         ?int $loopLimit = null,
+        array $include = [],
     ): void {
         $query = [];
         if ($filter !== []) {
             $query['filter'] = KlaviyoFilter::and(...$filter);
+        }
+        if ($include !== []) {
+            $query['include'] = implode(',', $include);
         }
 
         $this->paginate('catalog-items', $query, $callback, $shouldContinue, $loopLimit);
@@ -483,6 +488,7 @@ class KlaviyoApi extends ApiKeyClient
 
     /**
      * @param array<int, string> $filter
+     * @param array<int, string> $include
      * @throws GuzzleException
      */
     public function getAllCatalogVariantsAndProcess(
@@ -490,10 +496,14 @@ class KlaviyoApi extends ApiKeyClient
         array $filter = [],
         ?callable $shouldContinue = null,
         ?int $loopLimit = null,
+        array $include = [],
     ): void {
         $query = [];
         if ($filter !== []) {
             $query['filter'] = KlaviyoFilter::and(...$filter);
+        }
+        if ($include !== []) {
+            $query['include'] = implode(',', $include);
         }
 
         $this->paginate('catalog-variants', $query, $callback, $shouldContinue, $loopLimit);
