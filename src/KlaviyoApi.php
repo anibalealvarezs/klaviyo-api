@@ -105,10 +105,34 @@ class KlaviyoApi extends ApiKeyClient
      * prefers the integration whose name/key matches $preferredIntegration (case-insensitive).
      *
      * @param array<int, string> $names
-     * @return array<string, string> Map of metric name => metric ID
+     * @return array<string, string> Map of metric name => first/preferred metric ID
      * @throws GuzzleException
      */
     public function resolveMetricIds(array $names, ?string $preferredIntegration = null): array
+    {
+        $grouped = $this->resolveAllMetricIds($names, $preferredIntegration);
+        $resolved = [];
+        foreach ($grouped as $name => $ids) {
+            if ($ids !== []) {
+                $resolved[$name] = $ids[0];
+            }
+        }
+
+        return $resolved;
+    }
+
+    /**
+     * Resolves all matching Klaviyo metric IDs per metric name.
+     * - When $preferredIntegration is specified and matches at least one metric for a name,
+     *   returns only the IDs matching that integration.
+     * - When $preferredIntegration is null/empty (or matches none), returns all IDs for that name
+     *   so callers can aggregate across multiple integrations (e.g. WooCommerce + Shopify + API).
+     *
+     * @param array<int, string> $names
+     * @return array<string, array<int, string>> Map of metric name => list of metric IDs
+     * @throws GuzzleException
+     */
+    public function resolveAllMetricIds(array $names, ?string $preferredIntegration = null): array
     {
         $wanted = array_values(array_unique(array_filter($names, static fn ($n): bool => is_string($n) && $n !== '')));
         if ($wanted === []) {
@@ -116,15 +140,16 @@ class KlaviyoApi extends ApiKeyClient
         }
 
         $wantedLookup = array_fill_keys($wanted, true);
-        $preferred = $preferredIntegration !== null && trim($preferredIntegration) !== ''
-            ? strtolower(trim($preferredIntegration))
+        $normalizedPreferred = $preferredIntegration !== null ? strtolower(trim($preferredIntegration)) : '';
+        $preferred = ($normalizedPreferred !== '' && $normalizedPreferred !== 'all')
+            ? $normalizedPreferred
             : null;
 
-        $resolved = [];
-        $matchedPreferred = [];
+        $allByName = [];
+        $preferredByName = [];
 
         $this->getAllMetricsAndProcess(
-            callback: static function (array $items) use ($wantedLookup, $preferred, &$resolved, &$matchedPreferred): void {
+            callback: static function (array $items) use ($wantedLookup, $preferred, &$allByName, &$preferredByName): void {
                 foreach ($items as $metric) {
                     $id = (string) ($metric['id'] ?? '');
                     $attributes = is_array($metric['attributes'] ?? null) ? $metric['attributes'] : [];
@@ -134,24 +159,29 @@ class KlaviyoApi extends ApiKeyClient
                         continue;
                     }
 
-                    $integration = is_array($attributes['integration'] ?? null) ? $attributes['integration'] : [];
-                    $integrationName = strtolower(trim((string) ($integration['name'] ?? '')));
-                    $integrationKey = strtolower(trim((string) ($integration['key'] ?? '')));
+                    $allByName[$name][$id] = $id;
 
-                    $isPreferred = $preferred !== null
-                        && ($integrationName === $preferred || $integrationKey === $preferred);
+                    if ($preferred !== null) {
+                        $integration = is_array($attributes['integration'] ?? null) ? $attributes['integration'] : [];
+                        $integrationName = strtolower(trim((string) ($integration['name'] ?? '')));
+                        $integrationKey = strtolower(trim((string) ($integration['key'] ?? '')));
 
-                    if ($isPreferred) {
-                        if (!isset($matchedPreferred[$name])) {
-                            $resolved[$name] = $id;
-                            $matchedPreferred[$name] = true;
+                        if ($integrationName === $preferred || $integrationKey === $preferred) {
+                            $preferredByName[$name][$id] = $id;
                         }
-                    } elseif (!isset($resolved[$name])) {
-                        $resolved[$name] = $id;
                     }
                 }
             }
         );
+
+        $resolved = [];
+        foreach ($allByName as $name => $idsMap) {
+            if (!empty($preferredByName[$name])) {
+                $resolved[$name] = array_values($preferredByName[$name]);
+            } else {
+                $resolved[$name] = array_values($idsMap);
+            }
+        }
 
         return $resolved;
     }

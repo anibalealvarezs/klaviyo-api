@@ -240,6 +240,41 @@ final class KlaviyoApiTest extends TestCase
         ], $map);
     }
 
+    public function testResolveAllMetricIdsReturnsAllWhenUnsetAndFiltersWhenPreferred(): void
+    {
+        $payload = json_encode([
+            'data' => [
+                [
+                    'id' => 'M_WOO',
+                    'attributes' => [
+                        'name' => 'Placed Order',
+                        'integration' => ['name' => 'WooCommerce', 'key' => 'woocommerce'],
+                    ],
+                ],
+                [
+                    'id' => 'M_API',
+                    'attributes' => [
+                        'name' => 'Placed Order',
+                        'integration' => ['name' => 'API', 'key' => 'api'],
+                    ],
+                ],
+            ],
+            'links' => ['next' => null],
+        ]);
+
+        $apiAll = $this->createClient([new Response(200, [], $payload)]);
+        $this->assertSame(
+            ['Placed Order' => ['M_WOO', 'M_API']],
+            $apiAll->resolveAllMetricIds(['Placed Order'])
+        );
+
+        $apiPreferred = $this->createClient([new Response(200, [], $payload)]);
+        $this->assertSame(
+            ['Placed Order' => ['M_API']],
+            $apiPreferred->resolveAllMetricIds(['Placed Order'], 'api')
+        );
+    }
+
     public function testCampaignsIncludesChannelFilter(): void
     {
         $history = [];
